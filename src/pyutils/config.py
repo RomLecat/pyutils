@@ -1,0 +1,85 @@
+import sys
+import configparser
+from dynaconf import Dynaconf
+import os
+from .log import Log
+
+logger = Log().setup_logging(__name__)
+
+class Config:
+    _file = None
+    _config = None
+    scope = None
+
+
+    def __init__(self, scope):
+        self._set_config_file()
+        self.parse()
+        self.set_scope(scope)
+
+
+    def _set_config_file(self):
+        self._file = os.environ.get('CONFIG_FILE', sys.path[0] + "/config.yml")
+
+
+    def set_scope(self, scope):
+        self.scope = "".join("_" + c.lower() if c.isupper() else c for c in scope).strip('_').replace('._', '.')
+
+
+    def parse(self):
+        self._config = Dynaconf(
+            settings_files=['config.yml']
+        )
+
+
+    def get(self, param, default=None):
+
+        available_configs = [
+            os.environ.get(f'{self.scope.upper()}_{param.upper()}'),
+            os.environ.get(param.upper()),
+            self._config.get(self.scope, {}).setdefault(param, None),
+            self._config.get('global', {}).setdefault(param, None)
+        ]
+
+        for cfg in (cfg for cfg in available_configs if cfg):
+            return cfg
+
+        if default is None:
+            raise KeyError(f'{param} is not defined in configuration.')
+
+        return default
+
+
+    @property
+    def dry_run(self):
+        return self.get_global_flag('DRY_RUN')
+
+
+    @property
+    def debug(self):
+        return self.get_global_flag('DEBUG')
+
+
+    def get_global_flag(self, flag):
+        flag = flag.replace('-', '_').upper()
+        return self.get(flag, 'False').lower() in ('true', '1', 't')
+
+
+    def get_paths(self, param, default=None):
+        """
+        Get a path configuration value and normalize it to a list.
+        Supports both single string paths and lists of paths.
+
+        Args:
+            param: The path parameter name
+            default: Default value if not found
+
+        Returns:
+            List of paths (even if single path was configured)
+        """
+        value = self.get(param, default)
+        if value is None:
+            return []
+        if isinstance(value, list):
+            return value
+        return [value]
