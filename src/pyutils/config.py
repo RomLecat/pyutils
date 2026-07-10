@@ -34,15 +34,24 @@ class Config:
 
     def get(self, param, default=None):
 
-        available_configs = [
+        # Environment variables are strings: an empty value means "unset".
+        env_configs = [
             os.environ.get(f'{self.scope.upper()}_{param.upper()}'),
             os.environ.get(param.upper()),
+        ]
+        # File values are typed by YAML: only a missing key (None) falls
+        # through, so bare false / 0 / '' / [] are honored as-is.
+        file_configs = [
             self._config.get(self.scope, {}).setdefault(param, None),
             self._config.get('global', {}).setdefault(param, None)
         ]
 
-        for cfg in (cfg for cfg in available_configs if cfg):
-            return cfg
+        for cfg in env_configs:
+            if cfg:
+                return cfg
+        for cfg in file_configs:
+            if cfg is not None:
+                return cfg
 
         if default is None:
             raise KeyError(f'{param} is not defined in configuration.')
@@ -61,8 +70,12 @@ class Config:
 
 
     def get_global_flag(self, flag):
-        flag = flag.replace('-', '_').upper()
-        return self.get(flag, 'False').lower() in ('true', '1', 't')
+        flag = flag.replace('-', '_')
+        # Env vars are conventionally uppercase, YAML keys lowercase: check
+        # both spellings (get() uppercases the env lookups itself).
+        value = self.get(flag.upper(), self.get(flag.lower(), 'False'))
+        # str() so both bare YAML booleans and string values are accepted.
+        return str(value).strip().lower() in ('true', '1', 't')
 
 
     def get_paths(self, param, default=None):
