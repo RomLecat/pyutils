@@ -11,7 +11,12 @@ class Log():
         logger = logging.getLogger(name)
         logger.setLevel(level=Log.log_level)
 
-        if not logger.hasHandlers():
+        # Check the logger's own handlers only: hasHandlers() walks the
+        # propagation chain, so a handler on the root logger (e.g. attached by
+        # Celery) would skip this block while propagate=False below cuts the
+        # logger off from it — leaving the first message to the raw
+        # logging.lastResort stderr handler.
+        if not logger.handlers:
             stream = logging.StreamHandler(sys.stdout)
             stream.setFormatter(Log.CustomFormatter())
             logger.addHandler(stream)
