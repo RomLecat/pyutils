@@ -1,5 +1,4 @@
 import sys
-import configparser
 from dynaconf import Dynaconf
 import logging
 import os
