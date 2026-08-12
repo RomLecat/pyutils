@@ -1,10 +1,12 @@
 import sys
 import configparser
 from dynaconf import Dynaconf
+import logging
 import os
-from .log import Log
 
-logger = Log().setup_logging(__name__)
+# Do not configure the logging here. An import must not change the
+# logging setup of the application.
+logger = logging.getLogger(__name__)
 
 class Config:
     _file = None

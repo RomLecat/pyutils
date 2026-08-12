@@ -1,6 +1,6 @@
 # pyutils
 
-Shared Python library providing logging and configuration utilities.
+Shared Python library with logging and configuration utilities.
 
 ## Installation
 
@@ -12,29 +12,99 @@ pip install git+https://github.com/RomLecat/pyutils.git
 
 ### Log
 
-Wrapper around the standard `logging` module with colored console output.
+Setup for the standard `logging` module. `setup_logging` attaches one
+handler to the root logger and returns a named logger. All named loggers
+propagate their records to that handler. You can call `setup_logging`
+more than one time. Only the first call configures the handler.
 
 ```python
 from pyutils import Log
 
-logger = Log.setup_logging('my_module')
+logger = Log.setup_logging('myapp')
 logger.info('Info message')
 logger.warning('Warning')
 logger.error('Error')
 ```
 
-Enable debug mode globally:
+#### Levels
+
+The library adds a `TRACE` level below `DEBUG`:
 
 ```python
-Log.enable_debug()
+logger.trace('Very detailed message')
 ```
 
-Levels and colors:
+Set the level at runtime:
+
+```python
+Log.set_level('TRACE')   # a level name or the matching integer
+Log.enable_debug()       # shortcut for the DEBUG level
+```
+
+`set_level` and `enable_debug` change the root logger only. A level that
+`silence` puts on a named logger stays in place.
+
+#### Noisy and framework loggers
+
+```python
+Log.silence('urllib3')          # WARNING and above only
+Log.capture('worker.engine')    # remove a foreign handler, propagate again
+```
+
+Use `capture` on a framework that attaches its own handler. The records
+then go to the root handler with the same format as the rest. `capture`
+also removes the level of the logger: the logger then follows the root
+level.
+
+#### Configuration
+
+| Variable     | Values                                            | Default                          |
+|--------------|---------------------------------------------------|----------------------------------|
+| `LOG_LEVEL`  | `TRACE`, `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL` | `INFO`                    |
+| `DEBUG`      | `true`, `1`, `t`                                  | unset                            |
+| `LOG_FORMAT` | `json`, `console`                                 | `console` on a terminal, else `json` |
+
+`LOG_LEVEL` has priority over `DEBUG`. The values are case insensitive.
+An invalid `LOG_LEVEL` is ignored.
+
+#### Output formats
+
+The `json` format writes one JSON object per line on stdout. A log
+collector reads the severity from the `level` field. A traceback stays on
+the same line.
+
+```json
+{"timestamp":"2026-01-01T12:00:00.000Z","level":"ERROR","logger":"worker","message":"Task failed","exception":"Traceback..."}
+```
+
+Fields sent through `extra` are added to the object:
+
+```python
+logger.info('Task done', extra={'task_id': 42})
+```
+
+The formatter keeps these field names for itself: `timestamp`, `level`,
+`logger`, `message`, `exception` and `stack`. An `extra` field with one
+of these names does not go into the output. Choose another name.
+
+The output is ASCII: the formatter writes other characters as `\uXXXX`
+escapes. A field that JSON cannot write, such as a circular container,
+goes into the output through `repr()`. The record is never lost.
+
+The `console` format writes a human readable line. It adds colors only on
+a terminal:
+
+```
+2026-01-01T12:00:00.000 WARNING  [worker] Disk is almost full
+```
+
+Both formats write the time in UTC.
 
 | Level    | Color    |
 |----------|----------|
+| TRACE    | Grey     |
 | DEBUG    | Grey     |
-| INFO     | Grey     |
+| INFO     | Plain    |
 | WARNING  | Yellow   |
 | ERROR    | Red      |
 | CRITICAL | Bold red |
